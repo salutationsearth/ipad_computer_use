@@ -34,9 +34,21 @@ struct SharedConfiguration: Codable {
     }
 
     private static func query() throws -> [String: Any] {
+        #if SIDELOAD_APP_GROUP
+        guard let bundleID = Bundle.main.bundleIdentifier else {
+            throw RelayError(message: "Missing bundle identifier")
+        }
+        // iLoader provisions group.<signed app bundle ID> for the app and its extensions.
+        let broadcastSuffix = ".broadcast"
+        let appID = bundleID.hasSuffix(broadcastSuffix)
+            ? String(bundleID.dropLast(broadcastSuffix.count))
+            : bundleID
+        let group = "group." + appID
+        #else
         guard let group = Bundle.main.object(forInfoDictionaryKey: "RelayKeychainGroup") as? String else {
             throw RelayError(message: "Missing shared keychain configuration")
         }
+        #endif
         return [kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: "KeyRelayConnection", kSecAttrAccount as String: "default",
                 kSecAttrAccessGroup as String: group]

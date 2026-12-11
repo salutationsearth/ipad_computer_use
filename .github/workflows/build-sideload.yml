@@ -1,0 +1,36 @@
+name: Build iPad app for sideloading
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the device app and its extensions
+        env:
+          KEY_RELAY_BUNDLE_ID: org.ipadcomputeruse.sideload
+        run: |
+          xcodebuild -version
+          bash ipad_app/scripts/build.sh \
+            CODE_SIGNING_ALLOWED=NO \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) SIDELOAD_APP_GROUP'
+      - name: Package the unsigned IPA
+        run: |
+          set -eu
+          app=ipad_app/build/Build/Products/Debug-iphoneos/ipad_computer_use.app
+          test -d "$app/PlugIns/Broadcast.appex"
+          test -d "$app/PlugIns/SessionWidget.appex"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          ditto "$app" "$RUNNER_TEMP/Payload/ipad_computer_use.app"
+          cd "$RUNNER_TEMP"
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/ipad-computer-use.ipa"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ipad-computer-use
+          path: ipad-computer-use.ipa
+          if-no-files-found: error
